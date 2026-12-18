@@ -1,0 +1,21 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "entryPoint": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+    "sender": "0x1111111111111111111111111111111111111111",
+    "paymaster": "0x2222222222222222222222222222222222222222",
+    "nonce": "0x7",
+    "userOpHash": "0x7474747474747474747474747474747474747474747474747474747474747474",
+    "success": true,
+    "actualGasUsed": "0x24414",
+    "actualGasCost": "0xf4cbd2ab9a800",
+    "receipt": {
+      "transactionHash": "0x3939393939393939393939393939393939393939393939393939393939393939",
+      "blockHash": "0x9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c",
+      "blockNumber": "0x100",
+      "gasUsed": "0x64000",
+      "effectiveGasPrice": "0x7f4fdb200"
+    }
+  }
+}

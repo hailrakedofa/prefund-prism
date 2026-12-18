@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Offline ERC-4337 UserOperation receipt reconciler. Compare EntryPoint prefund, actual gas cost and the accounting remainder with exact wei arithmetic.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-UJuRcdvPVOnx+VQcNB8cYejmIIJAlcy+pzGng8D+/ZQ='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Prefund Prism — ERC-4337 Receipt Lab</title>
+<style>:root{--paper:#f6f3ed;--surface:#fffcf7;--ink:#211933;--muted:#5d536a;--hair:#d7ced7;--line:#e4dce3;--purple:#6943a4;--deep:#241936;--deep2:#2c1f42;--deep-line:#584568;--deep-muted:#d6cbe2;--plume:#d7b7ff;--mint:#daedaa;--warn:#ffe0a4;--bad:#ffc9c8;--sans:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;background:var(--paper)}
+body{margin:0;font-family:var(--sans);background:radial-gradient(85% 30rem at 88% -10rem,#e7d9ff 0%,rgba(239,229,246,0) 85%),var(--paper);color:var(--ink);line-height:1.45}
+a{color:inherit;text-underline-offset:.23em}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a,summary,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button,input[type=file]::file-selector-button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.6}
+:focus-visible{outline:3px solid #8252c9;outline-offset:3px}
+.outcome :focus-visible{outline-color:var(--mint)}
+h1,h2,h3,p{margin:0}
+.app{max-width:1360px;margin:auto;padding:0 42px}
+.skip{position:fixed;z-index:3;top:12px;left:12px;padding:10px 14px;background:#fff;transform:translateY(-160%)}
+.skip:focus{transform:none}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding:21px 0;gap:14px}
+.wordmark{display:inline-flex;gap:9px;align-items:center;font-weight:800;font-size:1.11rem;letter-spacing:-.045em;text-decoration:none}
+.mark-light{font-weight:500}
+.top-right{display:flex;gap:20px;align-items:center}
+.offline,.guide-link{font-size:.78rem;font-weight:650}
+.guide-link{white-space:nowrap}
+.offline{padding:5px 10px;border:1px solid var(--hair);border-radius:100px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.offline>span{display:inline-block;background:#42628a;width:7px;height:7px;border-radius:50%}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:32px;padding:43px 0 35px}
+.kicker,.step,.caption,.mini-legend,.stamp,.intro-right span{font:600 .69rem/1.35 var(--mono);letter-spacing:.085em}
+.kicker{display:inline-flex;align-items:center;gap:8px;color:var(--purple)}
+.signal{width:20px;height:7px;border-block:1px solid currentColor;display:inline-block}
+h1{font-size:clamp(2.4rem,6.2vw,5.35rem);font-weight:760;line-height:.92;letter-spacing:-.067em;text-wrap:balance;margin:11px 0 17px}
+.large-only{display:none}
+.intro p{font-size:clamp(.92rem,1.3vw,1.1rem);max-width:41rem;color:var(--muted)}
+.intro-right{border-left:1px solid var(--hair);width:209px;flex:none;padding-left:20px;display:grid;gap:4px;align-self:end}
+.intro-right svg{display:block;width:100%;max-height:68px;margin-bottom:5px}
+.intro-right>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.intro-right span{color:var(--purple);font-size:.63rem}
+.intro-right strong{font-family:var(--mono);font-weight:600;font-size:.75rem}
+.workbench{display:grid;grid-template-columns:minmax(0,.77fr) minmax(0,1.23fr);gap:20px;align-items:start;scroll-margin-top:14px}
+.panel{border:1px solid var(--hair);border-radius:10px;background:var(--surface)}
+.source,.outcome,.details-panel,.guide{padding:23px}
+.section-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.step{color:var(--purple);display:block;margin-bottom:4px}
+h2{font-size:clamp(1.3rem,2.65vw,2.15rem);line-height:1.03;letter-spacing:-.055em;font-weight:760}
+.stamp{display:inline-flex;align-items:center;justify-content:center;max-width:135px;text-align:center;border:1px solid #cabbda;border-radius:3px;padding:5px 7px;color:#553789;white-space:normal;font-size:.62rem;letter-spacing:.045em}
+.show-result{display:none;font-size:.8rem;font-weight:700;color:var(--purple);align-self:center;margin-left:auto}
+.input-actions{display:flex;gap:7px;flex-wrap:wrap;margin:17px 0 11px}
+button{min-height:38px;padding:6px 11px;border:1px solid #bab0c2;border-radius:5px;background:#fbf6f8;font-size:.8rem;font-weight:680}
+button:hover:not(:disabled){background:#eee5f8;border-color:#875fb7}
+details{border-top:1px solid var(--line)}
+summary{padding:11px 0;cursor:pointer;font-size:.85rem;font-weight:730}
+summary:hover{color:var(--purple)}
+.import-details{border-bottom:1px solid var(--line);margin-bottom:12px}
+.import-inner{padding:1px 0 14px}
+.import-inner p,.input-note,.status-text{font-size:.75rem;color:var(--muted)}
+.import-inner p{margin-bottom:9px}
+.import-inner form{display:grid;gap:6px;margin-top:11px}
+.import-inner form>button{justify-self:start}
+.import-inner label{font-size:.75rem;font-weight:690;overflow-wrap:anywhere}
+.file-row{border-top:1px solid var(--line);margin-top:12px;padding-top:11px;display:grid;gap:5px}
+input[type=file]{font-size:.75rem;width:100%}
+input[type=file]::file-selector-button{border:1px solid var(--hair);border-radius:5px;background:#eee4f7;padding:7px 11px;margin-right:7px;font-weight:680}
+input:not([type=range]):not([type=file]),select,textarea{width:100%;min-width:0;background:#fffdfa;border:1px solid #beb2c4;border-radius:5px;min-height:34px;padding:5px 8px;font-size:.78rem}
+input:not([type=range]):not([type=file]),textarea{font-family:var(--mono);font-variant-numeric:tabular-nums}
+textarea{resize:vertical}
+input[aria-invalid=true]{border-color:#a82439!important}
+button.dark-btn{background:var(--ink);color:white;border-color:var(--ink)}
+button.dark-btn:hover:not(:disabled){background:#563b78}
+fieldset{min-width:0;margin:0 0 13px;border:0;padding:0}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 10px}
+.field{min-width:0;display:grid;gap:3px;align-content:start}
+.field label{font-size:.74rem;font-weight:670}
+.mini-legend{margin-bottom:5px;color:var(--purple);display:block;width:100%}
+.mini-legend>span{color:var(--muted);font-size:.65rem;letter-spacing:.03em}
+.input-note{border-top:1px solid var(--line);padding-top:9px}
+.error{color:#9a1d36;font-size:.78rem;margin:6px 0}
+.results{min-width:0;display:grid;gap:14px}
+.outcome{background:radial-gradient(100% 85% at 100% 1%,#39264d 0%,transparent 75%),var(--deep);color:#fff8ff;border-color:var(--deep)}
+.outcome .step{color:var(--plume)}
+.report-stamp{color:#f2dcff;border-color:#8c72a2}
+.entrypoint-source,.status-copy{color:var(--deep-muted);font-size:.8rem}
+.entrypoint-source{margin-top:6px}
+.report-status{display:inline-flex;align-items:center;gap:8px;padding:5px 9px;margin-top:19px;border:1px solid #8c8b67;border-radius:3px;color:var(--mint);background:#382e40;font-size:.83rem}
+.report-status[data-shape=mismatch],.report-status[data-shape=above-prefund]{color:var(--bad);border-color:#b16d7a}
+.report-status[data-shape=cap-shaped]{color:var(--warn);border-color:#ad925e}
+.report-status[data-shape=empty]{color:var(--plume);border-color:#846f9e}
+.status-copy{margin-top:7px;max-width:47rem;min-height:2.3em}
+.reserve-head{margin:14px 0 8px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.caption{display:block;color:var(--deep-muted);font-size:.63rem}
+.reserve-head strong{font:600 clamp(1.03rem,3.6vw,2.65rem)/1.08 var(--mono);letter-spacing:-.055em;display:block;margin-top:3px;overflow-wrap:anywhere}
+.reserve-meta{color:var(--deep-muted);font:500 .73rem var(--mono);overflow-wrap:anywhere}
+.split-track{width:100%;height:37px;display:flex;overflow:hidden;border:1px solid #9374aa;border-radius:4px;background:#3c2a4d}
+.split-track>div{height:100%;min-width:0;flex:none}
+.charged-fill{background:linear-gradient(90deg,#a980e5,#dfc3ff)}
+.remainder-fill{background:repeating-linear-gradient(132deg,#3f527b 0px,#3f527b 4px,#637a9c 4px,#637a9c 5px,#3f527b 5px,#3f527b 10px);border-left:1px solid #eadefa}
+.split-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.split-legend strong,.metrics strong,.bridge strong,.what-values strong{font-family:var(--mono);font-weight:600;overflow-wrap:anywhere}
+.split-legend strong{font-size:clamp(.87rem,1.85vw,1.37rem)}
+.legend-charge::before,.legend-remainder::before{content:"";display:inline-block;width:8px;height:8px;border:1px solid rgba(255,255,255,.45);margin-right:6px;border-radius:2px;background:var(--plume)}
+.legend-remainder::before{background:repeating-linear-gradient(135deg,#3f527b,#3f527b 2px,#9caac7 2px,#9caac7 3px)}
+.metrics{border-block:1px solid var(--deep-line);padding:10px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}
+.metrics div{display:grid;gap:2px;min-width:0}
+.metrics span,.outcome-foot>span{font-size:.73rem;color:var(--deep-muted)}
+.metrics strong{font-size:.88rem}
+.outcome-foot{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+button.export-btn{background:var(--mint);color:#232d12;border-color:var(--mint);min-height:37px}
+button.export-btn:hover:not(:disabled){background:#eefacc;border-color:#eefacc}
+.export-btn span{padding-left:4px}
+.no-report{color:var(--deep-muted);padding:22px 0 8px;font-size:.89rem}
+.details-panel{padding-top:17px;padding-bottom:16px}
+.details-panel h2{font-size:clamp(1.2rem,2.2vw,1.65rem)}
+.details-panel p{color:var(--muted);font-size:.83rem;margin:9px 0 10px}
+.bridge{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:13px}
+.bridge>div{background:#f1ebf9;border:1px solid #e0d2ee;border-radius:5px;padding:8px;display:grid;gap:4px;align-content:start}
+.bridge span,.scenario label{font-size:.74rem;font-weight:640;color:#514269}
+.bridge strong{font-size:.82rem}
+.summary-chip{font:650 .59rem var(--mono);color:#5b3a87;background:#ece1f7;padding:3px 4px;border-radius:3px;margin-left:4px;white-space:nowrap}
+.scenario{display:grid;gap:4px}
+input[type=range]{margin:0;width:100%;accent-color:#7550a8;cursor:ew-resize}
+.range-labels,.what-values{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);font:500 .72rem var(--mono)}
+.what-values{flex-wrap:wrap;margin-top:5px}
+.what-values strong{color:var(--ink)}
+.guide{margin:21px 0 0;scroll-margin-top:12px}
+.guide h2{font-size:clamp(1.3rem,2.55vw,1.95rem)}
+.guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin-top:14px}
+.guide h3{font-size:.91rem;margin-bottom:4px}
+.guide p{font-size:.82rem;color:var(--muted)}
+.refs{display:flex;flex-wrap:wrap;gap:10px 16px;border-top:1px solid var(--line);padding-top:10px;margin-top:15px;font-size:.76rem;font-weight:650;color:var(--purple)}
+footer{padding:15px 0 25px;display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:.74rem}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:960px){.app{padding:0 24px}.source,.outcome,.details-panel,.guide{padding:17px}.workbench{gap:14px}.intro{padding-top:34px}.intro-right{width:167px;padding-left:13px}}
+@media(max-width:740px){.app{padding:0 17px}.intro{padding:31px 0 24px}.intro-right{display:none}.show-result{display:inline}.workbench{grid-template-columns:1fr}.results{gap:12px}.guide-grid{grid-template-columns:1fr;gap:11px}.guide{margin-top:14px}.top{padding:14px 0}.top-right{gap:10px}.reserve-head strong{font-size:clamp(1.25rem,5vw,2.05rem)}}
+@media(max-width:500px){.top-right .guide-link{display:none}}
+@media(max-width:370px){.app{padding:0 12px}.top-right .guide-link{display:none}.top{gap:6px}.wordmark svg{width:23px;height:23px}.wordmark{font-size:.93rem;gap:5px}.offline{padding:4px 7px;font-size:.67rem}.show-result{font-size:.68rem}.source,.outcome,.details-panel,.guide{padding:13px}.intro{padding-top:24px}.bridge{grid-template-columns:1fr}h1{font-size:2.05rem}.field label{font-size:.69rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{body{background:white}.app{padding:0}.top,.intro-right,.input-actions,.import-details,.export-btn,.refs,footer,#what-if,.skip{display:none!important}.outcome{print-color-adjust:exact}.workbench{grid-template-columns:1fr 1.3fr;gap:12px}.panel{break-inside:avoid}.intro{padding-top:12px}}</style>
+</head>
+<body>
+<a href="#inspector" class="skip">Skip to receipt inspector</a>
+<div class="app">
+  <header class="top">
+    <a class="wordmark" href="#overview" aria-label="Prefund Prism overview"><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 10v12l-12 7-12-7V10Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m4 10 12 7 12-7M16 17v12M10 6.5l12 7V26" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Prefund<span class="mark-light"> Prism</span></span></a>
+    <div class="top-right"><span class="offline"><span aria-hidden="true"></span> Offline · no wallet</span><a href="#guide" class="guide-link">Method &amp; limits ↘</a></div>
+  </header>
+  <main id="overview">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <div class="kicker"><span class="signal"></span> ERC-4337 / USEROPERATION RECEIPTS</div>
+        <h1 id="title">Where did the<br class="large-only"> prefund go?</h1>
+        <p>Reconcile one UserOperation’s gas charge with the amount reserved in EntryPoint. See what the receipt can explain, and what it can’t.</p>
+      </div>
+      <div class="intro-right" aria-label="Scope: reference EntryPoint 0.7.0 through 0.9.0, exact wei arithmetic">
+        <svg viewBox="0 0 220 80" fill="none" aria-hidden="true"><path d="M3 37h47l28-27h52l21 12h67M3 40h52l24-15h44l28 15h67M3 43h52l24 15h44l28-6h67M3 46h47l28 28h52l21-9h67" stroke="#7d58be" stroke-width="1.4"/><path d="M78 10v64M130 10v64" stroke="#301f56" stroke-width="1.5"/><circle cx="3" cy="41" r="3" fill="#301f56"/><circle cx="218" cy="22" r="2" fill="#301f56"/><circle cx="218" cy="40" r="2" fill="#301f56"/><circle cx="218" cy="52" r="2" fill="#301f56"/><circle cx="218" cy="65" r="2" fill="#301f56"/></svg>
+        <div><span>ENTRYPOINT</span><strong>v0.7.0 – v0.9.0</strong></div>
+        <div><span>ARITHMETIC</span><strong>Exact wei</strong></div>
+      </div>
+    </section>
+    <div class="workbench" id="inspector">
+      <section class="source panel" aria-labelledby="source-title">
+        <div class="section-head"><div><span class="step">01 / INPUT</span><h2 id="source-title">Receipt snapshot</h2></div><span id="source-mode" class="stamp">SYNTHETIC DEMO</span></div>
+        <div class="input-actions">
+          <button id="demo" type="button">Load demo</button>
+          <button id="clear" type="button">Clear fields</button>
+          <a class="show-result" href="#report-title">See receipt ↓</a>
+        </div>
+        <details id="imports" class="import-details">
+          <summary>Import local JSON</summary>
+          <div class="import-inner">
+            <p>Paste already saved RPC results. Nothing here contacts a node. Don’t paste an RPC URL, key, or unrelated data.</p>
+            <button type="button" id="insert-demo-rpc">Fill synthetic RPC example</button>
+            <form id="rpc-form">
+              <label for="op-json">eth_getUserOperationByHash</label><textarea id="op-json" rows="2" spellcheck="false" maxlength="1048576" placeholder="UserOperation by hash result"></textarea>
+              <label for="receipt-json">eth_getUserOperationReceipt</label><textarea id="receipt-json" rows="2" spellcheck="false" maxlength="1048576" placeholder="Per-operation receipt result"></textarea>
+              <label for="block-json">eth_getBlockByHash</label><textarea id="block-json" rows="2" spellcheck="false" maxlength="1048576" placeholder="Matching block with baseFeePerGas"></textarea>
+              <p id="rpc-error" class="error" role="alert" hidden></p>
+              <button type="submit" class="dark-btn">Import RPC snapshot</button>
+            </form>
+            <div class="file-row"><label for="reopen">Or reopen a Prism audit JSON</label><input id="reopen" type="file" accept="application/json,.json" aria-describedby="file-feedback"><p id="file-feedback" class="status-text" role="status"></p></div>
+          </div>
+        </details>
+        <form id="snapshot-form" novalidate>
+          <fieldset><legend class="mini-legend">OPERATION</legend>
+            <div class="field-grid">
+              <div class="field"><label for="version">EntryPoint version</label><select id="version"><option>0.7.0</option><option selected>0.8.0</option><option>0.9.0</option></select></div>
+              <div class="field"><label for="payer">EntryPoint deposit payer</label><select id="payer"><option value="sender">Sender account</option><option value="paymaster" selected>Paymaster</option></select></div>
+            </div>
+          </fieldset>
+          <fieldset id="gas-fields"><legend class="mini-legend">RESERVED GAS</legend>
+            <div class="field-grid" id="gas-grid"></div>
+          </fieldset>
+          <fieldset id="fee-fields"><legend class="mini-legend">FEE INPUTS <span>WEI / GAS</span></legend>
+            <div class="field-grid" id="fee-grid"></div>
+          </fieldset>
+          <fieldset id="receipt-fields"><legend class="mini-legend">USEROP RECEIPT</legend>
+            <div class="field-grid" id="receipt-grid"></div>
+          </fieldset>
+          <p id="field-error" class="error" role="status" hidden></p>
+          <p class="input-note">Numbers accept decimal or <code>0x</code> hex. Use UserOperation values, not bundle transaction totals.</p>
+        </form>
+      </section>
+      <div class="results">
+        <section class="outcome panel" aria-labelledby="report-title">
+          <div class="section-head"><div><span class="step">02 / RECONCILIATION</span><h2 id="report-title">Receipt breakdown</h2></div><span class="stamp report-stamp" id="version-badge">v0.8.0</span></div>
+          <p class="entrypoint-source">EntryPoint deposit accounting · ETH display, exact wei underneath</p>
+          <div class="report-status" role="status" id="report-status" data-shape="matches"><span aria-hidden="true">◆</span><strong id="status-title">Charge matches</strong></div>
+          <p id="status-copy" class="status-copy"></p>
+          <div id="report-content">
+            <div class="reserve-head"><div><span class="caption">RESERVED PREFUND</span><strong id="prefund">—</strong></div><span id="gas-total" class="reserve-meta">—</span></div>
+            <div class="split-track" id="split" aria-hidden="true"><div id="split-charge" class="charged-fill"></div><div id="split-remainder" class="remainder-fill"></div></div>
+            <div class="split-legend">
+              <div><span class="caption legend-charge">RECEIPT CHARGE</span><strong id="observed">—</strong></div>
+              <div><span class="caption legend-remainder" id="remainder-label">DEPOSIT REMAINDER</span><strong id="remainder">—</strong></div>
+            </div>
+            <div class="metrics">
+              <div><span>Charged gas reported</span><strong id="actual-gas">—</strong></div>
+              <div><span>Effective UserOp fee</span><strong id="effective-rate">—</strong></div>
+              <div><span>Modeled charge</span><strong id="modeled-charge">—</strong></div>
+              <div><span>Receipt − model</span><strong id="delta">—</strong></div>
+            </div>
+            <div class="outcome-foot"><span id="payer-output">—</span><button id="export" class="export-btn" type="button" disabled>Download audit JSON <span aria-hidden="true">↓</span></button></div>
+          </div>
+          <p class="no-report" id="no-report" hidden>Fill the receipt snapshot or import matching JSON to see the reserve and charge.</p>
+          <p id="audit-feedback" class="sr-only" role="status"></p>
+        </section>
+        <section class="details-panel panel" aria-labelledby="why-title">
+          <div class="section-head"><div><span class="step">03 / EXPLAIN THE DIFFERENCE</span><h2 id="why-title">What moved the number?</h2></div></div>
+          <p id="explanation">—</p>
+          <div id="bridge" class="bridge" hidden>
+            <div><span>Less gas than reserved, at actual rate</span><strong id="gas-headroom">—</strong></div>
+            <div><span>Lower rate than max fee, on reserved gas</span><strong id="price-headroom">—</strong></div>
+          </div>
+          <details id="what-if">
+            <summary>Try a different base fee <span class="summary-chip">MODEL ONLY</span></summary>
+            <p>Freeze the reported gas and move the base fee. This does not alter the receipt or exported audit.</p>
+            <div class="scenario" id="scenario">
+              <label for="base-slider">Base fee as a share of max fee</label>
+              <input id="base-slider" type="range" min="0" max="150" step="1" value="0">
+              <div class="range-labels" aria-hidden="true"><span>0%</span><span>75%</span><span>150%</span></div>
+              <div class="what-values"><span id="scenario-fee">—</span><strong id="scenario-charge">—</strong></div>
+            </div>
+            <p id="scenario-empty" hidden>Enter a valid receipt snapshot to try a different fee.</p>
+          </details>
+        </section>
+      </div>
+    </div>
+    <section class="guide panel" id="guide" aria-labelledby="guide-title">
+      <span class="step">METHOD / REFERENCE</span><h2 id="guide-title">Trust the arithmetic, not the source.</h2>
+      <div class="guide-grid">
+        <div><h3>Use one operation</h3><p>Get its operation, UserOperation receipt, and matching block. The nested transaction receipt covers the whole bundle; its gas price is not used here. The importer checks matching identifiers but cannot prove the data came from chain.</p></div>
+        <div><h3>Interpret the remainder</h3><p>Prefund is the sum of five gas allowances times max fee. Normal charge is reported gas times the effective UserOp fee. The difference normally stays in the payer’s EntryPoint deposit. It is not a wallet transfer or a paymaster’s bill to its customer.</p></div>
+        <div><h3>Know the blind spots</h3><p>Reported gas may include unused-gas penalties. This tool does not recover the penalty, trace execution, verify prefund-too-low logs, price L2 data fees, or inspect paymaster token charges. Reference EntryPoint v0.7.0–v0.9.0 only. The ETH display assumes an Ethereum-denominated chain.</p></div>
+      </div>
+      <div class="refs"><a href="https://eips.ethereum.org/EIPS/eip-4337" target="_blank" rel="noopener noreferrer">ERC-4337 ↗</a><a href="https://eips.ethereum.org/EIPS/eip-7769" target="_blank" rel="noopener noreferrer">RPC fields ↗</a><a href="https://github.com/eth-infinitism/account-abstraction/blob/v0.7.0/contracts/core/EntryPoint.sol" target="_blank" rel="noopener noreferrer">v0.7.0 code ↗</a><a href="https://github.com/eth-infinitism/account-abstraction/blob/v0.8.0/contracts/core/EntryPoint.sol" target="_blank" rel="noopener noreferrer">v0.8.0 code ↗</a><a href="https://github.com/eth-infinitism/account-abstraction/blob/v0.9.0/contracts/core/EntryPoint.sol" target="_blank" rel="noopener noreferrer">v0.9.0 code ↗</a></div>
+    </section>
+  </main>
+  <footer><span>Prefund Prism · standalone HTML</span><span>No wallet, network requests, or storage. Reference links open only on click.</span></footer>
+</div>
+<script>// Prefund Prism · exact, offline ERC-4337 receipt arithmetic.
+((world) => {
+  'use strict';
+  const VERSIONS = Object.freeze({
+    '0x0000000071727de22e5e9d8baf0edac6f37da032': '0.7.0',
+    '0x4337084d9e255ff0702461cf8895ce9e3b5ff108': '0.8.0',
+    '0x433709009b8330fda32311df1c2afa402ed8d009': '0.9.0'
+  });
+  const GAS = Object.freeze(['preVerificationGas','verificationGasLimit','callGasLimit','paymasterVerificationGasLimit','paymasterPostOpGasLimit']);
+  const FEE = Object.freeze(['maxFeePerGas','maxPriorityFeePerGas','baseFeePerGas']);
+  const MAX120 = (1n << 120n) - 1n;
+  const MAX256 = (1n << 256n) - 1n;
+  const ADDR = /^0x[0-9a-f]{40}$/i;
+  const HASH = /^0x[0-9a-f]{64}$/i;
+  const ZERO = '0x' + '0'.repeat(40);
+  const INPUT_CAP = 1048576;
+  function isRecord(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  function get(o, k) { return isRecord(o) && Object.hasOwn(o, k) ? o[k] : undefined; }
+  function fault(field, message) { throw Object.assign(new Error(message), {field}); }
+  function uint(text, field, max = MAX256) {
+    if (typeof text !== 'string') fault(field, field + ' must be a decimal or 0x hex string.');
+    const s = text.trim();
+    if (!/^(?:[0-9]{1,78}|0x[0-9a-f]{1,64})$/i.test(s)) fault(field, field + ' must be an unsigned decimal or 0x hex integer.');
+    const n = BigInt(s);
+    if (n > max) fault(field, field + ' exceeds its supported unsigned limit.');
+    return n;
+  }
+  function units(value, scale) {
+    const n = typeof value === 'bigint' ? value : BigInt(value);
+    const neg = n < 0n;
+    const s = (neg ? -n : n).toString().padStart(scale+1, '0');
+    return (neg ? '−' : '') + s.slice(0, -scale) + (s.slice(-scale).replace(/0+$/, '') ? '.' + s.slice(-scale).replace(/0+$/, '') : '');
+  }
+  function ident(s, pattern, field) {
+    if (typeof s !== 'string' || !pattern.test(s)) fault(field, field + ' is missing or invalid.');
+    return s.toLowerCase();
+  }
+  function paymaster(s, field) {
+    if (s === null || s === undefined || s === '0x' || s === '') return null;
+    const parsed = ident(s, ADDR, field);
+    return parsed === ZERO ? null : parsed;
+  }
+  function statusValue(s) {
+    if (typeof s === 'boolean') return s;
+    if (s === '' || s === undefined || s === null) return null;
+    fault('success','Operation success must be true, false, or unknown.');
+  }
+  function parseSnapshot(raw) {
+    if (!isRecord(raw)) fault('snapshot','Expected a receipt snapshot object.');
+    const version = get(raw,'version');
+    if (!Object.values(VERSIONS).includes(version)) fault('version','Choose canonical EntryPoint 0.7.0, 0.8.0, or 0.9.0.');
+    const payer = get(raw,'payer');
+    if (payer !== 'sender' && payer !== 'paymaster') fault('payer','Choose the sender or a paymaster as the deposit payer.');
+    const parsed = {version,payer};
+    for (const key of GAS) {
+      if (payer === 'sender' && GAS.indexOf(key) >= 3) {
+        const seen = get(raw,key);
+        if (seen !== '' && seen !== null && seen !== undefined && uint(seen,key,MAX120) !== 0n)
+          fault(key,key + ' must be zero when no paymaster is used.');
+        parsed[key] = 0n;
+      } else parsed[key] = uint(get(raw,key),key,MAX120);
+    }
+    for (const k of FEE) parsed[k] = uint(get(raw,k),k,k === 'baseFeePerGas' ? MAX256 : MAX120);
+    parsed.actualGasUsed = uint(get(raw,'actualGasUsed'),'actualGasUsed');
+    parsed.actualGasCost = uint(get(raw,'actualGasCost'),'actualGasCost');
+    parsed.success = statusValue(get(raw,'success'));
+    return parsed;
+  }
+  function min(a,b) { return a < b ? a : b; }
+  function costAt(x, base) {
+    // Canonical releases use unchecked uint256 addition. Refuse a synthetic
+    // input that would wrap instead of silently producing a misleading fee.
+    const sum = base + x.maxPriorityFeePerGas;
+    if (x.version === '0.7.0' && x.maxPriorityFeePerGas === x.maxFeePerGas)
+      return {price:x.maxFeePerGas, modeledCost:x.actualGasUsed*x.maxFeePerGas};
+    if (sum > MAX256) fault('baseFeePerGas','Base fee plus priority would overflow uint256; not a supported snapshot.');
+    const price = min(x.maxFeePerGas, sum);
+    const modeledCost = x.actualGasUsed*price;
+    return {price,modeledCost};
+  }
+  function reconcile(raw) {
+    const input = parseSnapshot(raw);
+    const totalGas = GAS.reduce((a, k) => a+input[k], 0n);
+    const prefund = totalGas*input.maxFeePerGas;
+    const {price,modeledCost} = costAt(input,input.baseFeePerGas);
+    if (modeledCost > MAX256) fault('actualGasUsed','Gas × price would overflow uint256; not a supported snapshot.');
+    const observed = input.actualGasCost;
+    const delta = observed - modeledCost;
+    const shape = observed > prefund ? 'above-prefund'
+      : modeledCost <= prefund && observed === modeledCost ? 'matches'
+      : observed === prefund && input.success !== true ? 'cap-shaped'
+      : 'mismatch';
+    const remainder = prefund - observed;
+    const unusedAtPrice = modeledCost <= totalGas*price ? totalGas*price - modeledCost : null;
+    const priceHeadroom = totalGas*(input.maxFeePerGas-price);
+    return {input,totalGas,prefund,price,modeledCost,observed,delta,shape,remainder,unusedAtPrice,priceHeadroom};
+  }
+  function loadJSON(text, field) {
+    if (typeof text !== 'string' || text.length > INPUT_CAP) fault(field, 'Use a JSON document up to 1 MiB of text for ' + field + '.');
+    let v;
+    try { v = JSON.parse(text); } catch { fault(field, 'Could not parse ' + field + ' as JSON.'); }
+    if (isRecord(v) && get(v,'jsonrpc') === '2.0') {
+      if (get(v,'error') !== undefined) fault(field, field + ' is a JSON-RPC error, not a result.');
+      v = get(v,'result');
+    }
+    if (!isRecord(v)) fault(field, field + ' must contain a non-null JSON result object.');
+    return v;
+  }
+  function requireSame(a,b,field) {
+    if (a !== b) fault(field, field + ' does not match between the supplied documents.');
+  }
+  function rpcSnapshot(opText, receiptText, blockText) {
+    const wrapper = loadJSON(opText, 'Operation by hash');
+    const op = get(wrapper,'userOperation');
+    if (!isRecord(op)) fault('Operation by hash','Paste eth_getUserOperationByHash result with userOperation fields.');
+    const r = loadJSON(receiptText,'Operation receipt');
+    const tx = get(r,'receipt');
+    if (!isRecord(tx)) fault('Operation receipt','Expected eth_getUserOperationReceipt, not a bundle transaction receipt.');
+    const b = loadJSON(blockText,'Block');
+    const ep = ident(get(wrapper,'entryPoint'),ADDR,'Operation EntryPoint');
+    requireSame(ep,ident(get(r,'entryPoint'),ADDR,'Receipt EntryPoint'),'EntryPoint address');
+    const version = get(VERSIONS,ep);
+    if (!version) fault('EntryPoint address','Only the canonical v0.7.0, v0.8.0, and v0.9.0 addresses are recognized. For confirmed compatible variants, enter fields manually.');
+    requireSame(ident(get(op,'sender'),ADDR,'Operation sender'),ident(get(r,'sender'),ADDR,'Receipt sender'),'Sender');
+    requireSame(uint(get(op,'nonce'),'Operation nonce'),uint(get(r,'nonce'),'Receipt nonce'),'Nonce');
+    const payer = paymaster(get(op,'paymaster'),'Operation paymaster');
+    requireSame(payer,paymaster(get(r,'paymaster'),'Receipt paymaster'),'Paymaster');
+    const userHash = ident(get(r,'userOpHash'),HASH,'Receipt UserOperation hash');
+    if (get(wrapper,'userOpHash') !== undefined)
+      requireSame(ident(get(wrapper,'userOpHash'),HASH,'Operation UserOperation hash'),userHash,'UserOperation hash');
+    requireSame(ident(get(wrapper,'transactionHash'),HASH,'Operation transaction hash'),
+      ident(get(tx,'transactionHash'),HASH,'Bundle transaction hash'),'Transaction hash');
+    const blockHash = ident(get(b,'hash'),HASH,'Block hash');
+    requireSame(ident(get(wrapper,'blockHash'),HASH,'Operation block hash'),blockHash,'Operation block hash');
+    requireSame(ident(get(tx,'blockHash'),HASH,'Bundle block hash'),blockHash,'Bundle block hash');
+    const bn = uint(get(b,'number'),'Block number');
+    requireSame(uint(get(wrapper,'blockNumber'),'Operation block number'),bn,'Operation block number');
+    requireSame(uint(get(tx,'blockNumber'),'Bundle block number'),bn,'Bundle block number');
+    if (typeof get(r,'success') !== 'boolean') fault('Operation receipt','Operation receipt is missing a boolean success value.');
+    const s = {version,payer:payer?'paymaster':'sender',success:get(r,'success')};
+    for (const k of GAS) {
+      s[k] = GAS.indexOf(k) >= 3 && !payer && (get(op,k) === undefined || get(op,k) === null) ? '0' : get(op,k);
+    }
+    for (const k of FEE.slice(0,2)) s[k] = get(op,k);
+    s.baseFeePerGas = get(b,'baseFeePerGas');
+    s.actualGasUsed=get(r,'actualGasUsed');s.actualGasCost=get(r,'actualGasCost');
+    return serial(parseSnapshot(s));
+  }
+  function serial(value) {
+    return JSON.parse(JSON.stringify(value, (_, v)=> typeof v === 'bigint' ? v.toString() : v));
+  }
+  const DEMO = Object.freeze({
+    version:'0.8.0', payer:'paymaster', success:true,
+    preVerificationGas:'35000',verificationGasLimit:'50000',callGasLimit:'70000',paymasterVerificationGasLimit:'25000',
+    paymasterPostOpGasLimit:'15000',maxFeePerGas:'42000000000',maxPriorityFeePerGas:'2000000000',
+    baseFeePerGas:'27000000000',actualGasUsed:'148500',actualGasCost:'4306500000000000'
+  });
+  function demoRPC() {
+    const ep = Object.keys(VERSIONS)[1], sender='0x'+'11'.repeat(20), paymas='0x'+'22'.repeat(20), nonce='0x7',
+      txh='0x'+'39'.repeat(32), bh='0x'+'9c'.repeat(32), uh='0x'+'74'.repeat(32);
+    const hex = (n) => '0x'+BigInt(n).toString(16);
+    const userOperation={sender,nonce,paymaster:paymas};
+    for (const k of [...GAS,...FEE.slice(0,2)]) userOperation[k]=hex(DEMO[k]);
+    const e={entryPoint:ep,blockNumber:'0x100',blockHash:bh,transactionHash:txh};
+    const op={...e,userOperation};
+    // Distinct, intentionally ignored bundle-level effective gas price and total gas.
+    const receipt={entryPoint:ep,sender,paymaster:paymas,nonce,userOpHash:uh,success:true,
+      actualGasUsed:hex(DEMO.actualGasUsed),actualGasCost:hex(DEMO.actualGasCost),
+      receipt:{transactionHash:txh,blockHash:bh,blockNumber:'0x100',gasUsed:'0x64000',effectiveGasPrice:'0x7f4fdb200'}};
+    const block={hash:bh,number:'0x100',baseFeePerGas:hex(DEMO.baseFeePerGas)};
+    return {op,receipt,block};
+  }
+  const api={VERSIONS,GAS,FEE,INPUT_CAP,MAX120,MAX256,uint,units,costAt,reconcile,parseSnapshot,rpcSnapshot,loadJSON,serial,DEMO,demoRPC};
+  if (typeof module !== 'undefined' && module.exports) module.exports=api;
+  else world.PrefundCore=Object.freeze(api);
+})(globalThis);
+(() => {
+  'use strict';
+  const C=globalThis.PrefundCore, $=(id)=>document.getElementById(id);
+  const text=(id,value)=>{$(id).textContent=value};
+  const successId='success';
+  const numberFields=[
+    ['gas-grid','preVerificationGas','Pre-verification'],
+    ['gas-grid','verificationGasLimit','Account verification limit'],
+    ['gas-grid','callGasLimit','Call gas limit'],
+    ['gas-grid','paymasterVerificationGasLimit','Paymaster verification limit',true],
+    ['gas-grid','paymasterPostOpGasLimit','Paymaster post-op limit',true],
+    ['fee-grid','maxFeePerGas','Max fee'],
+    ['fee-grid','maxPriorityFeePerGas','Max priority fee'],
+    ['fee-grid','baseFeePerGas','Block base fee'],
+    ['receipt-grid','actualGasUsed','Reported gas used'],
+    ['receipt-grid','actualGasCost','Reported charge (wei)']
+  ];
+  function node(tag,props={}) {
+    const el=document.createElement(tag);
+    Object.assign(el,props);
+    return el;
+  }
+  function field(grid,id,label,el,pay=false) {
+    const wrap=node('div',{className:'field'});
+    if(pay) wrap.dataset.payOnly='true';
+    const styleLabel=node('label',{htmlFor:id,textContent:label});
+    el.id=id;
+    wrap.append(styleLabel,el); $(grid).append(wrap);
+  }
+  for(const [grid,id,label,pay] of numberFields) {
+    field(grid,id,label,node('input',{type:'text',spellcheck:false,autocomplete:'off',maxLength:78}),pay);
+  }
+  const success=node('select');
+  for(const [value,label] of [['','Unknown'],['true','Succeeded'],['false','Failed / reverted']])
+    success.add(node('option',{value,textContent:label}));
+  field('receipt-grid',successId,'Operation outcome',success);
+  const names=Object.fromEntries(numberFields.map(([,id,label])=>[id,label]));
+  const num=(x)=>x.toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  const money=(x)=>C.units(x,18)+' ETH';
+  const rate=(x)=>C.units(x,9)+' gwei';
+  const originNames={
+    demo:'SYNTHETIC DEMO',pasted:'RPC IMPORT',edit:'MANUAL INPUT',indemo:'SYNTHETIC RPC',reopened:'REOPENED AUDIT',empty:'NEW SNAPSHOT'
+  };
+  const statuses={
+    matches:['Charge matches','Reported gas × effective UserOp fee equals the receipt charge; charge is within the prefund.'],
+    mismatch:['Charge does not match','The receipt does not reconcile with this snapshot. Check the UserOperation, block base fee and EntryPoint version.'],
+    'cap-shaped':['Looks like a prefund cap','The receipt used the entire prefund and differs from the gas × fee model. A failed or unknown outcome alone does not verify a prefund-too-low event.'],
+    'above-prefund':['Charge exceeds prefund','This is inconsistent with the reference EntryPoint accounting for these inputs. Check that the receipt and allowances refer to the same operation.'],
+    empty:['Awaiting snapshot','No current result.']
+  };
+  let result=null, origin='demo', previousBad=null, exampleRPC=false, fileEpoch=0, whatInitialized=false;
+  function payerVisibility() {
+    const pay=$('payer').value==='paymaster';
+    for(const wrap of document.querySelectorAll('[data-pay-only]')){
+      wrap.hidden=!pay; wrap.querySelector('input').disabled=!pay;
+    }
+  }
+  function snapshot() {
+    const draft={version:$('version').value,payer:$('payer').value,success:success.value===''?null:success.value==='true'};
+    for(const [,id,,pay] of numberFields) draft[id]=pay&&draft.payer==='sender'?'0':$(id).value;
+    return draft;
+  }
+  function clearBad() {
+    if(previousBad) {previousBad.removeAttribute('aria-invalid');previousBad.removeAttribute('aria-describedby');previousBad=null}
+    $('field-error').hidden=true;
+  }
+  function explainError(e,raw) {
+    const id=e.field, elem=$(id);
+    const missing=Object.hasOwn(names,id)&&!String(raw[id]||'').trim();
+    let desc=e.message;
+    if(Object.hasOwn(names,id)) desc=missing?names[id]+' is required.':desc.replace(id,names[id]);
+    text('field-error',desc);
+    $('field-error').hidden=false;
+    if(elem){elem.setAttribute('aria-invalid','true');elem.setAttribute('aria-describedby','field-error');previousBad=elem}
+  }
+  function showStatus(shape) {
+    const [headline,copy]=statuses[shape];
+    if($('report-status').dataset.shape!==shape||$('status-title').textContent!==headline) {
+      $('report-status').dataset.shape=shape; text('status-title',headline);
+    }
+    text('status-copy',copy);
+  }
+  function defaultScenario() {
+    if(!result)return;
+    const x=result.input; const rounded=x.maxFeePerGas===0n?0n:(x.baseFeePerGas*100n+x.maxFeePerGas/2n)/x.maxFeePerGas;
+    $('base-slider').value=String(rounded>150n?150n:rounded);
+    whatInitialized=true;
+  }
+  function renderScenario() {
+    $('scenario').hidden=!result;
+    $('scenario-empty').hidden=!!result;
+    if(!result)return;
+    if(!whatInitialized) defaultScenario();
+    const slider=$('base-slider'), x=result.input, tick=BigInt(slider.value);
+    slider.disabled=x.maxFeePerGas===0n;
+    const base=x.maxFeePerGas*tick/100n;
+    slider.setAttribute('aria-valuetext',tick+' percent of max fee, '+rate(base)+' block base fee');
+    const point=C.costAt(x,base);
+    text('scenario-fee',rate(base)+' base → '+rate(point.price)+' effective');
+    text('scenario-charge',point.modeledCost>C.MAX256?'Outside supported range':money(point.modeledCost)+' modeled');
+  }
+  function render() {
+    text('source-mode',originNames[origin]);
+    $('report-content').hidden=!result; $('no-report').hidden=!!result;
+    $('export').disabled=!result;
+    if(!result){
+      text('version-badge','NO DATA');
+      showStatus('empty'); $('bridge').hidden=true;
+      text('explanation','The fee and gas explanation appears after a valid receipt snapshot is loaded.');
+      renderScenario(); return;
+    }
+    const r=result, x=result.input;
+    showStatus(r.shape);
+    text('version-badge','v'+x.version);
+    text('prefund',money(r.prefund));
+    text('gas-total',num(r.totalGas)+' reserved gas × '+rate(x.maxFeePerGas)+' max');
+    text('observed',money(r.observed));
+    text('remainder-label',r.shape==='matches'||r.shape==='cap-shaped'?'DEPOSIT REMAINDER':'PREFUND MINUS RECEIPT');
+    text('remainder',money(r.remainder));
+    const chargeRatio=r.prefund===0n?(r.observed===0n?0:100):Number((r.observed>r.prefund?r.prefund:r.observed)*10000n/r.prefund)/100;
+    const remainingRatio=r.prefund===0n?0:100-chargeRatio;
+    $('split-charge').style.width=chargeRatio+'%';
+    $('split-remainder').style.width=remainingRatio+'%';
+    $('split-remainder').hidden=remainingRatio===0;
+    text('actual-gas',num(x.actualGasUsed));
+    text('effective-rate',rate(r.price));
+    text('modeled-charge',money(r.modeledCost));
+    text('delta',money(r.delta));
+    const payer=x.payer==='paymaster'?'Paymaster deposit':'Sender deposit';
+    text('payer-output',payer+' · operation '+(x.success===null?'outcome unknown':(x.success?'succeeded':'failed')));
+    const hasBridge=r.shape==='matches'&&r.unusedAtPrice!==null;
+    $('bridge').hidden=!hasBridge;
+    if(hasBridge) {
+      text('gas-headroom',money(r.unusedAtPrice)); text('price-headroom',money(r.priceHeadroom));
+      text('explanation','The deposit remainder splits into unused allowance at the effective rate and the gap between that rate and your fee cap. Neither is a reconstructed execution penalty.');
+    } else {
+      const why=r.shape==='matches'
+        ? 'Reported gas exceeds the sum of gas allowances here. The receipt still matches at this fee, but a “less gas used” breakdown would mislead.'
+        : r.shape==='cap-shaped'
+          ? 'Low-prefund recovery can report gas from a different path. Check the matching UserOperationPrefundTooLow event in a trusted receipt before attributing the difference.'
+          : 'A receipt that does not reconcile cannot explain the deposit difference. Fix the inputs first; do not interpret it as a refund.';
+      text('explanation',why);
+    }
+    renderScenario();
+  }
+  function calculate(showMissing=true) {
+    clearBad();
+    result=null;
+    const raw=snapshot();
+    try { result=C.reconcile(raw); }
+    catch(e) { if(showMissing) explainError(e,raw); }
+    render();
+  }
+  function apply(raw,kind) {
+    ++fileEpoch; whatInitialized=false;
+    origin=kind;
+    $('version').value=raw.version||'0.8.0'; $('payer').value=raw.payer||'sender';
+    for(const [,id] of numberFields) $(id).value=raw[id]??'';
+    success.value=raw.success===true?'true':raw.success===false?'false':'';
+    payerVisibility(); calculate(kind!=='empty');
+  }
+  function clearImports() {
+    for(const id of ['op-json','receipt-json','block-json','reopen']) $(id).value='';
+    $('rpc-error').hidden=true; exampleRPC=false;
+    text('file-feedback',''); text('audit-feedback','');
+  }
+  $('demo').addEventListener('click',()=>{clearImports();apply(C.DEMO,'demo')});
+  $('clear').addEventListener('click',()=>{clearImports();apply({},'empty');$('imports').open=false;$('version').focus()});
+  $('snapshot-form').addEventListener('submit',ev=>{ev.preventDefault();calculate()});
+  $('snapshot-form').addEventListener('input',()=>{
+    ++fileEpoch; origin='edit'; whatInitialized=false; payerVisibility(); calculate();
+  });
+  $('base-slider').addEventListener('input',renderScenario);
+  $('insert-demo-rpc').addEventListener('click',()=>{
+    const set=C.demoRPC();
+    for(const [id,val] of Object.entries({'op-json':set.op,'receipt-json':set.receipt,'block-json':set.block}))
+      $(id).value=JSON.stringify({jsonrpc:'2.0',id:1,result:val},null,2);
+    text('file-feedback',''); $('rpc-error').hidden=true; exampleRPC=true;
+  });
+  $('rpc-form').addEventListener('input',()=>{exampleRPC=false;$('rpc-error').hidden=true});
+  $('rpc-form').addEventListener('submit',(event)=>{
+    event.preventDefault(); ++fileEpoch; $('rpc-error').hidden=true;
+    try {
+      const s=C.rpcSnapshot($('op-json').value,$('receipt-json').value,$('block-json').value);
+      C.reconcile(s);
+      apply(s,exampleRPC?'indemo':'pasted');
+      clearImports();
+      $('imports').open=false;$('version').focus();
+    } catch(err) {text('rpc-error',err.message+' The current snapshot has not changed.');$('rpc-error').hidden=false;}
+  });
+  $('reopen').addEventListener('change',async()=>{
+    const fl=$('reopen').files[0], t=++fileEpoch;
+    if(!fl) return;
+    text('file-feedback','Reading file…');
+    try {
+      if(fl.size>C.INPUT_CAP) throw new Error('Choose a Prism audit JSON up to 1 MiB.');
+      const str=await fl.text();
+      if(t!==fileEpoch)return;
+      const audit=C.loadJSON(str,'Prism audit');
+      if(audit.schema!=='prefund-prism/audit-v1') throw new Error('Expected a Prism audit JSON.');
+      const r=C.reconcile(audit.input);
+      apply(C.serial(r.input),'reopened');
+      clearImports();$('imports').open=false;$('version').focus();
+    } catch(err) {
+      if(t===fileEpoch){text('file-feedback',err.message);$('reopen').value=''}
+    }
+  });
+  $('export').addEventListener('click',()=>{
+    if(!result)return;
+    const r=result;
+    const payload=C.serial({schema:'prefund-prism/audit-v1',inputSource:origin,input:r.input,result:{
+      status:r.shape,prefundWei:r.prefund,totalReservedGas:r.totalGas,effectiveUserOpWeiPerGas:r.price,modeledChargeWei:r.modeledCost,observedMinusModeledWei:r.delta,prefundMinusReceiptWei:r.remainder,
+      gasAllowanceGapWei:r.shape==='matches'?r.unusedAtPrice:null,priceCapGapWei:r.shape==='matches'&&r.unusedAtPrice!==null?r.priceHeadroom:null
+    },scope:'Arithmetic on supplied values only. No chain proof, signature, trace or paymaster retail charge.'});
+    const href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+'\n'],{type:'application/json'}));
+    const anchor=node('a',{href,download:'prefund-prism-audit.json'});
+    document.body.append(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(href),2000);
+    text('audit-feedback','Audit JSON download started.');
+  });
+  apply(C.DEMO,'demo');
+})();</script>
+</body>
+</html>
