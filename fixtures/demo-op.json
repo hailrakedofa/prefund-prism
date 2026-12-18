@@ -1,0 +1,22 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "entryPoint": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+    "blockNumber": "0x100",
+    "blockHash": "0x9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c",
+    "transactionHash": "0x3939393939393939393939393939393939393939393939393939393939393939",
+    "userOperation": {
+      "sender": "0x1111111111111111111111111111111111111111",
+      "nonce": "0x7",
+      "paymaster": "0x2222222222222222222222222222222222222222",
+      "preVerificationGas": "0x88b8",
+      "verificationGasLimit": "0xc350",
+      "callGasLimit": "0x11170",
+      "paymasterVerificationGasLimit": "0x61a8",
+      "paymasterPostOpGasLimit": "0x3a98",
+      "maxFeePerGas": "0x9c7652400",
+      "maxPriorityFeePerGas": "0x77359400"
+    }
+  }
+}
